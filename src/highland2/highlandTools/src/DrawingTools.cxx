@@ -160,8 +160,8 @@ void DrawingTools::Project(HistoStack* hs1, HistoStack* hs2, SampleGroup& sample
       if (sample2){
         // Get the normalisation factor between data and this MC sample
         // If the input normalization factor is >=0 (default is -1) that factor will be applied even when data is present
-        double norm2 = GetNormalisationFactor(sample1, sample2, norm, opt);
-
+	//migue
+	double norm2 = GetNormalisationFactor(sample1, sample2, norm, opt);
         // Project the second sample normalized to the first one
         hs2->SetCurrentSystGroup(sample2->GetSystGroup());
         std::string syst_opt = sample2->GetSystOption();
@@ -1117,7 +1117,6 @@ double DrawingTools::GetPOTRatio(DataSample& sample1, DataSample& sample2, doubl
   }
 
   double ratio;
-
   if (POTsample2 == 0) {
     std::cout << "Warning: denominator in POT ratio is zero! Setting ratio to 1." << std::endl;
     ratio = 1.;
@@ -1166,9 +1165,8 @@ void DrawingTools::GetNormalisationFactor(DataSample* sample1,DataSample* sample
   else if (norm2>0 && sample2 && drawUtils::CheckOption(uopt,"POTNORM")){
     norm2 = GetPOTRatio(*sample2, *sample2, norm2);  // sample1 may not exist, thus we give sample2 as dummy first argument
   }
-  // Check otherwise if the sample has some fixed normalization
-  else if (drawUtils::CheckOption(uopt,"SAMPLENORM")){
-    norm2 = sample2->GetNorm();
+  else if (sample2 && drawUtils::CheckOption(uopt,"SAMPLENORM")){
+    norm2 = sample2->GetNorm()/sample2->GetTree()->GetEntries();
   }
   else if (norm2<=0){
     norm2=1;
@@ -1179,18 +1177,14 @@ void DrawingTools::GetNormalisationFactor(DataSample* sample1,DataSample* sample
   ////---------- Normalization factor for sample 1 ----------------------
 
   
-  if (drawUtils::CheckOption(uopt,"NOPOTNORM")){
+  if (drawUtils::CheckOption(uopt,"NOPOTNORM"))
     norm1=1;
-    std::cout << 4 << std::endl;
-  }
   // When norm>0 and the POTNORM option is given, the second sample is normalized to the POT indicated by norm, regardless of the POT of sample 1
-  else if (norm1!=1 && drawUtils::CheckOption(uopt,"POTNORM")){
+  else if (norm1!=1 && drawUtils::CheckOption(uopt,"POTNORM"))
     norm1 = GetPOTRatio(*sample1, *sample1, norm1);  // sample1 may not exist, thus we give sample2 as dummy first argument
-    std::cout << 5 << std::endl;
-  }
+  
   // Otherwise the normalization factor is used to directly scale sample1 regardless of its POT
 }
-
 
 //*********************************************************
 void DrawingTools::DrawToys(Experiment& exp, const std::string& cut, const std::string& root_opt, const std::string& opt, const std::string& leg){
@@ -1373,8 +1367,8 @@ void DrawingTools::Draw(Experiment& exp, const std::string& groupName, const std
   // Create empty Histo Stacks
   HistoStack* hs1 = NULL;
   HistoStack* hs2 = NULL;
-  hs1 = new HistoStack(_title,_titleX,_titleY);
-  hs2 = new HistoStack(_title,_titleX,_titleY);
+  hs1 = new HistoStack(_title,_titleX,_titleY,_centerTitles);
+  hs2 = new HistoStack(_title,_titleX,_titleY,_centerTitles);
   _saved_histoStacks.push_back(hs1);
   _saved_histoStacks.push_back(hs2);
 

@@ -845,6 +845,7 @@ void DrawingToolsBase::Draw(TTree* tree_mc, TTree* tree_data, const std::string&
     while ((obj = next())){
       obj->Draw(next.GetOption());
     }
+    CurPad->Clear();
 
     //gPad->Update();
     CurPad->cd();
@@ -855,6 +856,7 @@ void DrawingToolsBase::Draw(TTree* tree_mc, TTree* tree_data, const std::string&
     _RatioPad->cd();
     ratio->Divide(hs->GetTotal1D());
     ratio->GetXaxis()->SetTitle(titleXAxis);
+    if(_centerTitles)ratio->GetXaxis()->CenterTitle();
     ratio->GetXaxis()->SetLabelOffset(2*ratio->GetXaxis()->GetLabelOffset());
 
     ratio->SetStats(0);
@@ -862,6 +864,7 @@ void DrawingToolsBase::Draw(TTree* tree_mc, TTree* tree_data, const std::string&
     ratio->GetXaxis()->SetLabelSize(ratio->GetXaxis()->GetLabelSize()*0.7/0.3);
     ratio->GetYaxis()->SetLabelSize(ratio->GetYaxis()->GetLabelSize()*0.7/0.3);
     ratio->GetYaxis()->SetTitle("Ratio");
+    if(_centerTitles)ratio->GetYaxis()->CenterTitle();
     ratio->GetXaxis()->SetTitleSize(ratio->GetXaxis()->GetTitleSize()*0.7/0.3);
     ratio->GetYaxis()->SetTitleSize(ratio->GetYaxis()->GetTitleSize()*0.7/0.3);
     DrawHisto(ratio, _line_color, _line_width, 0, 0, root_opt+" same error", "ST NOSTAT ISDATA DONTADDLEGENTRY", "", 2);
@@ -1973,6 +1976,11 @@ void DrawingToolsBase::DrawToysBase(TH1_h& result, TH1_h& weights, int nx, doubl
   // Histogram attributes
   hentries->GetXaxis()->SetTitle("# weighted events");
   hentries->GetYaxis()->SetTitle("fraction of toys");
+  if(_centerTitles){
+    hentries->GetXaxis()->CenterTitle();
+    hentries->GetYaxis()->CenterTitle();
+  }
+  
   hentries->SetTitle(_title.c_str());
 
   // Draw the legend if requested
@@ -2466,7 +2474,7 @@ void DrawingToolsBase::DrawHistoStacks(HistoStack* hs1p, HistoStack* hs2p,
                           YLowNDC+ HNDC);
       //_MainPad->SetFillColor(kRed);
       _MainPad->SetLogy(_logY);
-      _MainPad->SetBottomMargin(0.05);
+      _MainPad->SetBottomMargin(0.05);//MIGUE
       _MainPad->cd();
       TH1F* ratio = (TH1F*)hs1->GetTotal1D()->Clone();
 
@@ -2478,7 +2486,8 @@ void DrawingToolsBase::DrawHistoStacks(HistoStack* hs1p, HistoStack* hs2p,
       while ((obj = next())){
         obj->Draw(next.GetOption());
       }
-
+      CurPad->Clear();
+      
       //gPad->Update();
       CurPad->cd();
       _RatioPad = new TPad("RatioPad","RatioPad",
@@ -2489,15 +2498,17 @@ void DrawingToolsBase::DrawHistoStacks(HistoStack* hs1p, HistoStack* hs2p,
       ratio->Divide(hs2->GetTotal1D());
       ratio->GetXaxis()->SetTitle(titleXAxis);
       ratio->GetXaxis()->SetLabelOffset(2*ratio->GetXaxis()->GetLabelOffset());
+      if(_centerTitles)ratio->GetXaxis()->CenterTitle();
 
       ratio->SetStats(0);
       ratio->GetYaxis()->SetNdivisions(010, true);
       ratio->GetXaxis()->SetLabelSize(ratio->GetXaxis()->GetLabelSize()*0.7/0.3);
       ratio->GetYaxis()->SetLabelSize(ratio->GetYaxis()->GetLabelSize()*0.7/0.3);
       ratio->GetYaxis()->SetTitle("Ratio");
+      if(_centerTitles)ratio->GetYaxis()->CenterTitle();
       ratio->GetXaxis()->SetTitleSize(ratio->GetXaxis()->GetTitleSize()*0.7/0.3);
       ratio->GetYaxis()->SetTitleSize(ratio->GetYaxis()->GetTitleSize()*0.7/0.3);
-      DrawHisto(ratio, _line_color, _line_width, 0, 0, root_opt+" same error", "ST NOSTAT ISDATA DONTADDLEGENTRY", "", 2);
+      DrawHisto(ratio, _line_color, _line_width, 0, 0, root_opt+" same error", "ST NOSTAT ISDATA DONTADDLEGENTRY NOSAME", "", 2);
       ratio->SetMaximum(_relativeMaxY*ratio->GetBinContent(ratio->GetMaximumBin()));
       ratio->SetMinimum(              ratio->GetBinContent(ratio->GetMinimumBin())/_relativeMaxY);
       _RatioPad->SetLogy(0);
@@ -2610,7 +2621,6 @@ void DrawingToolsBase::ScaleHisto(TH1* h, double scale, bool scale_errors){
   // Scale an histogram
   // if scale_errors=true, errors are also scaled
   // This is needed to draw comparisons or ratios between two data samples with different statistics
-
   if (scale==0 || scale ==1) return;
 
   if (scale_errors)
@@ -2634,6 +2644,7 @@ std::string DrawingToolsBase::GetSameLevel(const std::string& root_opt, const st
 
   std::string uopt = drawUtils::ToUpper(opt);
   std::string uroot_opt = drawUtils::ToUpper(root_opt);
+
   if (uroot_opt.find("SAME") == std::string::npos || drawUtils::CheckInternalOption(uopt,"NOSAME")){
     if (!drawUtils::CheckInternalOption(uopt,"NOSAME")) _drawleg = false;
     _same_level=0;
@@ -2733,8 +2744,6 @@ TH1_h* DrawingToolsBase::GetHisto(HistoStack* hs, TTree* tree, const std::string
   // scale:  scale factor for the histogram (useful when comparing different data samples)
   // scale_errors: specify whether errors have to be scaled as well
   // toy_ref: the reference toy index
-
-
   (void)root_opt; // root_opt not used here
 
   std::string uopt = drawUtils::ToUpper(opt);
@@ -2785,7 +2794,7 @@ TH1_h* DrawingToolsBase::GetHisto(HistoStack* hs, TTree* tree, const std::string
 
   // scale the histo if requested
   ScaleHisto(hstat,scale,scale_errors);
-
+    
   return hstat;
 }
 
@@ -3344,6 +3353,66 @@ void DrawingToolsBase::ChangeCategoryColor(const std::string& categ_name, int co
 
   if(!found){
     std::cout << "Category " << categ_name << " has no code " << code << "!!!!" << std::endl;
+    return;
+  }  
+}
+
+//********************************************************************
+void DrawingToolsBase::ChangeCategoryTrackTypeName(const std::string& categ_name, const int tracktype_code, std::string new_name){
+//********************************************************************
+
+  // Read the categories from the config tree
+  ReadCategories(_config_file);
+
+  // get the category that is beingh changed
+  if(!cat().HasCategory(categ_name)){
+    std::cout << "Category " << categ_name << " does not exist!!!!" << std::endl;
+    return;
+  }
+  TrackCategoryDefinition& categ = cat().GetCategory(categ_name);
+
+  // loop over types
+  bool found = false;
+  for(UInt_t i=0;i<categ.GetNTypes();i++){
+    if(categ._types[i]._code == tracktype_code){
+      found = true;
+      categ._types[i]._name = new_name;
+      break;
+    }
+  }
+
+  if(!found){
+    std::cout << "Category " << categ_name << " has no code " << tracktype_code << "!!!!" << std::endl;
+    return;
+  }  
+}
+
+//********************************************************************
+void DrawingToolsBase::SetCategorySignal(const std::string& categ_name, const int tracktype_code){
+//********************************************************************
+
+  // Read the categories from the config tree
+  ReadCategories(_config_file);
+
+  // get the category that is beingh changed
+  if(!cat().HasCategory(categ_name)){
+    std::cout << "Category " << categ_name << " does not exist!!!!" << std::endl;
+    return;
+  }
+  TrackCategoryDefinition& categ = cat().GetCategory(categ_name);
+
+  // loop over types
+  bool found = false;
+  for(UInt_t i=0;i<categ.GetNTypes();i++){
+    if(categ._types[i]._code == tracktype_code){
+      found = true;
+      std::rotate(categ._types.begin() + i, categ._types.begin() + i + 1, categ._types.end());
+      break;
+    }
+  }
+
+  if(!found){
+    std::cout << "Category " << categ_name << " has no code " << tracktype_code << "!!!!" << std::endl;
     return;
   }  
 }

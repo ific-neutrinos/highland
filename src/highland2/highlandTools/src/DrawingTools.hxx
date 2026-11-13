@@ -275,7 +275,7 @@ public :
   /// Get the normalisation factor to apply when comparing sample1/sample2. All the above plus a normalisation factor for the first sample that is
   /// also computed
   void GetNormalisationFactor(DataSample* sample1, DataSample* sample2, double& norm1, double& norm2, const std::string& opt="");
-  
+
   //! [DrawingTools_POT]
 
   // ---------- Plots with Experiments -----------------

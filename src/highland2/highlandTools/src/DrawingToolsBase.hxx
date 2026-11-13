@@ -771,6 +771,8 @@ public :
   void ChangeCategory(const std::string& categ_name, int ntypes, std::string* names, int* codes, int* colors);
 
   void ChangeCategoryColor(const std::string& categ_name, int code, int color);
+  void ChangeCategoryTrackTypeName(const std::string& categ_name, const int tracktype_code, std::string new_name);
+  void SetCategorySignal(const std::string& categ_name, int code);
 
   /// Check whether a category has been defined
   bool HasCategory(const std::string& categ_name);
