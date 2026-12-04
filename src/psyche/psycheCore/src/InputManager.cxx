@@ -192,7 +192,40 @@ bool InputManager::LoadSpill(Long64_t& entry){
 //*****************************************************************************
 
   Long64_t ientry = LoadTree(entry);
-  if (ientry < 0) return false;
+  if (ientry < 0){
+    // The chain cannot load this entry: skip it, advancing the entry before returning.
+    //
+    // Observed (3-Dec-2026): secondaryKaonProductionXS.exe over 9.529 ProtoDUNE-SP data minitrees read by xrootd, in
+    // 12 parallel chunks. All 12 chunks hung near the end of their lists (e.g. entry 105.294 of 106.910): 100% CPU,
+    // no I/O, log frozen, output file never closed. gdb: AnalysisLoop::Loop -> InitializeSpill. The logs showed
+    // "TNetXNGFile::Open ... Pool unavailable [1010]" (a dCache pool went down for a while).
+    //
+    // Cause: the number of entries (_entry_imax) is computed at the start. When a file of the TChain cannot be opened
+    // later, the TChain skips it silently, the entries of the following files shift down, and the real chain becomes
+    // shorter than _entry_imax. When the loop reaches the real end, LoadTree(entry) < 0. This method used to return
+    // false WITHOUT advancing entry, and AnalysisLoop::Loop does "if (!spillOK) continue;", so it retried the same
+    // entry forever. (When the failure is in GetSpill instead, the converter does advance the entry: that case was fine.)
+    // The hung jobs were rescued with gdb -p <pid> -batch -ex "set var anaUtils::breakLoop = true".
+    //
+    // Fix (4-Dec-2026): advance entry and warn (only the first 10 times). The loop then reaches _entry_imax, calls
+    // Finalize() and writes the output. The events of the unreadable file are lost, as before; ROOT prints which file
+    // failed ("Error in <TFile::TFile>" or "TNetXNGFile::Open"). Nothing changes when all files can be read: this
+    // branch is only reached when LoadTree fails.
+    //
+    // Tests (7-Dec-2026, 15 local data minitrees, 2.021 entries, secondaryKaonProductionXS.exe):
+    //  - 15-file list, the 12th file (135 entries) deleted right after the loop started: the job ends normally,
+    //    entries 1886-2020 are skipped with this warning (LoadTree returned -2), and the output is identical, event by
+    //    event in the 400 scalar branches of "ana" (793 events), to a run over the 14-file list without that file.
+    //  - Control with the old code, same test: the log stops at the last file and the job never ends (killed by a
+    //    timeout after 400 s; the fixed version takes 111 s).
+    //  - Normal runs (115 MC and 15 data minitrees): no warning, same output.
+    static int nFailed = 0;
+    if (nFailed++ < 10)
+      std::cout << "InputManager::LoadSpill(). WARNING: cannot load entry " << entry << " (LoadTree returned " << ientry
+                << "): skipped" << std::endl;
+    entry++;
+    return false;
+  }
   
   // The spill to be read
   AnaSpillC* SpillToRead = NULL;
